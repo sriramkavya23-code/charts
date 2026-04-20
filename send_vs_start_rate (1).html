@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Send Rate vs Convo Start Rate</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: #fafaf8;
+    color: #1a1a1a;
+    padding: 2rem;
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 780px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 1.15rem;
+    font-weight: normal;
+    letter-spacing: 0.02em;
+    color: #1a1a1a;
+    margin-bottom: 0.3rem;
+  }
+  .subtitle {
+    font-size: 0.8rem;
+    color: #888;
+    margin-bottom: 1.5rem;
+    font-family: 'Helvetica Neue', Helvetica, sans-serif;
+  }
+  .legend {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+    font-size: 0.75rem;
+    font-family: 'Helvetica Neue', Helvetica, sans-serif;
+    color: #666;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 500px;
+    background: #fff;
+    border: 0.5px solid #e0e0dc;
+    border-radius: 6px;
+    padding: 1rem;
+  }
+  .tooltip {
+    position: fixed;
+    background: #fff;
+    border: 0.5px solid #ccc;
+    border-radius: 5px;
+    padding: 9px 13px;
+    font-size: 0.78rem;
+    font-family: 'Helvetica Neue', Helvetica, sans-serif;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+    color: #1a1a1a;
+    z-index: 100;
+    line-height: 1.6;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .tooltip strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.82rem;
+  }
+  .note {
+    margin-top: 0.75rem;
+    font-size: 0.72rem;
+    color: #aaa;
+    font-family: 'Helvetica Neue', Helvetica, sans-serif;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Send Rate vs. Conversation Start Rate</h1>
+  <p class="subtitle">Top 50 one-on-one chats &nbsp;·&nbsp; bubble size = total message volume &nbsp;·&nbsp; hover for details</p>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#378ADD;"></div> I send more than I start</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#D85A30;"></div> I start more than I send</div>
+  </div>
+
+  <div class="chart-wrap">
+    <canvas id="chart" role="img" aria-label="Bubble scatter chart of send rate vs conversation start rate for top 50 one-on-one chats. Hover over bubbles to see details.">Send rate vs start rate for 50 contacts.</canvas>
+  </div>
+
+  <p class="note">Initials shown to protect privacy. Diagonal line = equal send &amp; start rate.</p>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const people = [
+  { name: "Michelle Hu",              send: 57.3, start: 53.1, msgs: 3979 },
+  { name: "Amma",                     send: 52.4, start: 50.5, msgs: 3795 },
+  { name: "Meghana Malempati",        send: 56.0, start: 62.4, msgs: 3747 },
+  { name: "Nayan Bala",               send: 51.8, start: 61.8, msgs: 3465 },
+  { name: "Priya Punekar",            send: 53.4, start: 50.9, msgs: 3093 },
+  { name: "Varsha Sriram",            send: 54.4, start: 56.1, msgs: 2794 },
+  { name: "Tanvi Sathish",            send: 55.8, start: 51.8, msgs: 2568 },
+  { name: "Diya Kakkar",              send: 51.9, start: 45.2, msgs: 2244 },
+  { name: "Minh-Chau Thai",           send: 39.9, start: 53.8, msgs: 1561 },
+  { name: "Hannah Midha",             send: 55.4, start: 63.9, msgs: 1524 },
+  { name: "Shalaka Vidwans",          send: 46.2, start: 38.3, msgs: 1322 },
+  { name: "Appa",                     send: 60.7, start: 32.5, msgs: 1263 },
+  { name: "Melanie Duong",            send: 50.7, start: 48.8, msgs: 1111 },
+  { name: "Aditya Nimbalkar",         send: 42.5, start: 60.6, msgs: 982  },
+  { name: "Shruthi Srinivasan",       send: 53.8, start: 42.1, msgs: 865  },
+  { name: "Shuban Gouru",             send: 48.6, start: 62.0, msgs: 778  },
+  { name: "Jacob Brown",              send: 49.9, start: 40.5, msgs: 756  },
+  { name: "Esha Singhai",             send: 45.5, start: 28.3, msgs: 729  },
+  { name: "Rohan Sachdev",            send: 47.9, start: 28.0, msgs: 675  },
+  { name: "Ola Alshaikhli",           send: 55.2, start: 72.7, msgs: 669  },
+  { name: "Hailey Nguyen",            send: 45.4, start: 67.5, msgs: 634  },
+  { name: "Jonathan Barta",           send: 45.9, start: 47.4, msgs: 606  },
+  { name: "Katherine Gu",             send: 36.0, start: 33.3, msgs: 475  },
+  { name: "Audrey Nolan",             send: 59.2, start: 47.8, msgs: 446  },
+  { name: "Edlyn Jeyaraj",            send: 38.2, start: 46.5, msgs: 387  },
+  { name: "Varsha Venkat",            send: 56.3, start: 66.7, msgs: 378  },
+  { name: "Aarav Nair",               send: 46.5, start: 25.0, msgs: 314  },
+  { name: "Diya Kakkar (2)",          send: 57.5, start: 41.9, msgs: 306  },
+  { name: "Tanya Yu",                 send: 56.6, start: 35.7, msgs: 295  },
+  { name: "Anusha Gupta",             send: 55.5, start: 47.5, msgs: 265  },
+  { name: "Monica Jin",               send: 56.1, start: 58.8, msgs: 262  },
+  { name: "Sanvika Achanti",          send: 51.0, start: 34.2, msgs: 249  },
+  { name: "Vasu App Team",            send: 46.2, start: 63.6, msgs: 249  },
+  { name: "James Tran",               send: 39.3, start: 81.8, msgs: 224  },
+  { name: "Haley Shah",               send: 58.3, start: 59.3, msgs: 223  },
+  { name: "Amethyst Lumley-Murillo",  send: 61.9, start: 51.7, msgs: 218  },
+  { name: "Riya App Team",            send: 48.1, start: 31.3, msgs: 208  },
+  { name: "Ewuraba Andoh",            send: 52.7, start: 45.0, msgs: 205  },
+  { name: "Laki Selvam",              send: 55.7, start: 85.7, msgs: 201  },
+  { name: "Katherine Lee",            send: 58.2, start: 60.7, msgs: 201  },
+  { name: "Deepa College Counseling", send: 39.5, start: 50.0, msgs: 200  },
+  { name: "Sara Jadhav",              send: 47.1, start: 60.0, msgs: 187  },
+  { name: "Marcia Giusti",            send: 50.8, start: 81.8, msgs: 185  },
+  { name: "Risheetha Bhagawatula",    send: 37.5, start: 55.6, msgs: 184  },
+  { name: "Nidhi Kiran",              send: 48.9, start: 50.0, msgs: 184  },
+  { name: "Lahari Pokala",            send: 58.8, start: 42.3, msgs: 182  },
+  { name: "Maria Reis 405",           send: 42.2, start: 0.0,  msgs: 180  },
+  { name: "Charlyne Dong",            send: 49.4, start: 33.3, msgs: 178  },
+  { name: "Anu Narayan",              send: 45.0, start: 55.6, msgs: 169  },
+  { name: "Divya College Consulting", send: 42.9, start: 18.2, msgs: 163  },
+];
+
+function toInitials(name) {
+  return name.split(/\s+/).map(w => w[0].toUpperCase()).join('');
+}
+
+const data = people.map(p => ({
+  x: p.send,
+  y: p.start,
+  r: Math.sqrt(p.msgs) * 0.22,
+  initials: toInitials(p.name),
+  fullName: p.name,
+  msgs: p.msgs,
+  send: p.send,
+  start: p.start,
+  color: p.send >= p.start ? '#378ADD' : '#D85A30'
+}));
+
+const ctx = document.getElementById('chart').getContext('2d');
+
+const diagonalPlugin = {
+  id: 'diagonal',
+  afterDraw(chart) {
+    const {ctx, scales: {x, y}} = chart;
+    const x1 = x.getPixelForValue(20), x2 = x.getPixelForValue(80);
+    const y1 = y.getPixelForValue(20), y2 = y.getPixelForValue(80);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
+const labelPlugin = {
+  id: 'bubbleLabels',
+  afterDatasetsDraw(chart) {
+    const {ctx, scales: {x, y}} = chart;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 9px Helvetica Neue, Helvetica, sans-serif';
+    data.forEach(pt => {
+      const px = x.getPixelForValue(pt.x);
+      const py = y.getPixelForValue(pt.y);
+      const r = pt.r;
+      ctx.fillStyle = '#fff';
+      ctx.globalAlpha = r > 8 ? 1 : 0;
+      ctx.fillText(pt.initials, px, py);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+};
+
+const chart = new Chart(ctx, {
+  type: 'bubble',
+  plugins: [diagonalPlugin, labelPlugin],
+  data: {
+    datasets: [{
+      data: data,
+      backgroundColor: data.map(d => d.color + '99'),
+      borderColor: data.map(d => d.color),
+      borderWidth: 1.5,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { enabled: false }
+    },
+    scales: {
+      x: {
+        title: {
+          display: true,
+          text: 'send rate (% of messages I sent)',
+          color: '#999',
+          font: { size: 11, family: 'Helvetica Neue, Helvetica, sans-serif' }
+        },
+        min: 15, max: 80,
+        ticks: { callback: v => v + '%', color: '#aaa', font: { size: 10, family: 'Helvetica Neue, Helvetica, sans-serif' } },
+        grid: { color: 'rgba(0,0,0,0.05)' }
+      },
+      y: {
+        title: {
+          display: true,
+          text: 'convo start rate (% of convos I initiated)',
+          color: '#999',
+          font: { size: 11, family: 'Helvetica Neue, Helvetica, sans-serif' }
+        },
+        min: 0, max: 100,
+        ticks: { callback: v => v + '%', color: '#aaa', font: { size: 10, family: 'Helvetica Neue, Helvetica, sans-serif' } },
+        grid: { color: 'rgba(0,0,0,0.05)' }
+      }
+    },
+    layout: { padding: 20 }
+  }
+});
+
+const tooltip = document.getElementById('tooltip');
+const canvas = document.getElementById('chart');
+
+canvas.addEventListener('mousemove', function(e) {
+  const points = chart.getElementsAtEventForMode(e, 'nearest', { intersect: true }, false);
+  if (points.length) {
+    const pt = data[points[0].index];
+    tooltip.innerHTML = '<strong>' + pt.initials + '</strong>send rate: ' + pt.send.toFixed(1) + '%<br>start rate: ' + pt.start.toFixed(1) + '%<br>' + pt.msgs.toLocaleString() + ' total messages';
+    tooltip.style.opacity = '1';
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top = (e.clientY - 48) + 'px';
+  } else {
+    tooltip.style.opacity = '0';
+  }
+});
+canvas.addEventListener('mouseleave', () => tooltip.style.opacity = '0');
+</script>
+</body>
+</html>
